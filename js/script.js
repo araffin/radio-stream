@@ -6,6 +6,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const volumeButton = document.querySelector('[name="mute"]');
   const volumeButtonIcon = volumeButton.querySelector("i.fas");
   const msg = document.getElementById("msg");
+  const nowPlaying = document.getElementById("now-playing");
+  const currentlyPlaying = document.getElementById("current-song");
+  const currentArtist = document.getElementById("current-artist");
 
   const radioButtons = document.querySelectorAll('input[type="radio"]');
 
@@ -20,6 +23,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // 'france-culture': 'https://icecast.radiofrance.fr/franceculture-hifi.aac?id=radiofrance3'
   };
 
+  // "Now playing" metadata from Radio France's livemeta API
+  // (see https://www.radiofrance.fr/transistor/live/2).
+  // RFI does not publish now-playing metadata.
+  const nowPlayingSources = {
+    "france-info": "https://api.radiofrance.fr/livemeta/pull/2",
+    fip: "https://api.radiofrance.fr/livemeta/pull/7",
+  };
+
   let isPlaying = false;
   // True while a play() request is in flight (stream still buffering).
   let playPending = false;
@@ -32,6 +43,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let playbackStarted = false;
   // Id of the active reconnect interval, or null if none is running.
   let reconnectInterval = null;
+  // Incremented on every metadata fetch so a slow, superseded response
+  // (e.g. the user switched station while it was in flight) is ignored.
+  let nowPlayingFetchId = 0;
 
   const ICON_PLAY = "fa-play";
   const ICON_PAUSE = "fa-pause";
@@ -78,6 +92,8 @@ document.addEventListener("DOMContentLoaded", () => {
           'input[type="radio"]:checked',
         );
         document.title = `${selectedRadioButton.labels[0].innerText} - Radio Player`;
+        // Refresh the "now playing" info now that playback is live
+        fetchNowPlaying();
       })
       .catch(() => {
         // Play was rejected (blocked autoplay, offline, broken resource,
@@ -96,6 +112,11 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     if (selectedRadioButton) {
       audio.src = radioStreams[selectedRadioButton.value];
+      // The previous station's metadata no longer applies: clear it and
+      // refetch right away (fetchNowPlaying() hides the block for stations
+      // without a source, e.g. RFI, or while not playing).
+      setNowPlaying(null, null);
+      fetchNowPlaying();
       if (!isPlaying && !playPending) {
         playPauseButton.click();
       } else {
@@ -123,6 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // rejected promise is ignored via playRequestId.
       audio.pause();
       isPlaying = false;
+      setNowPlaying(null, null);
       setButtonIcon("play");
     } else {
       if (audio.error) {
@@ -178,6 +200,63 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Show or hide the "now playing" block (title + optional artist line).
+  function setNowPlaying(title, artist) {
+    if (!title) {
+      nowPlaying.classList.add("hidden");
+      return;
+    }
+    currentlyPlaying.textContent = title;
+    currentArtist.textContent = artist || "";
+    currentArtist.classList.toggle("hidden", !artist);
+    nowPlaying.classList.remove("hidden");
+  }
+
+  function getSelectedStation() {
+    const radio = document.querySelector('input[type="radio"]:checked');
+    return radio ? radio.value : null;
+  }
+
+  // Fetch the on-air program from the livemeta API and display it.
+  // Does nothing (no network traffic) while paused or on a station
+  // without a source. A transient network error keeps the last value.
+  async function fetchNowPlaying() {
+    const url = nowPlayingSources[getSelectedStation()];
+    if (!url || !isPlaying) {
+      setNowPlaying(null, null);
+      return;
+    }
+    const fetchId = ++nowPlayingFetchId;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const { steps } = await response.json();
+      // The response is a map of scheduled steps; the on-air one is the
+      // step started (and not ended) right now, falling back to the most
+      // recently started step (to survive small schedule gaps).
+      const now = Math.floor(Date.now() / 1000);
+      const all = Object.values(steps || {});
+      const current =
+        all.find((step) => step.start <= now && now < step.end) ||
+        all
+          .filter((step) => step.start <= now)
+          .sort((a, b) => b.start - a.start)[0];
+      if (fetchId !== nowPlayingFetchId) return; // superseded by a newer fetch
+      if (!current || !current.title) {
+        setNowPlaying(null, null);
+      } else {
+        // Music gets a two-line display (title + artist); other
+        // programs (e.g. France Info) show the title only.
+        setNowPlaying(current.title, current.authors || null);
+      }
+    } catch {
+      // Transient error: keep the last known value.
+    }
+  }
+
+  // Poll the "now playing" metadata every 30 seconds.
+  setInterval(fetchNowPlaying, 30000);
+
   window.addEventListener("online", () => {
     if (isPlaying) {
       reconnectStream();
@@ -226,18 +305,4 @@ document.addEventListener("DOMContentLoaded", () => {
     reconnectStream();
   });
 
-  // Fetch currently playing song information (if available)
-  // FIP: https://api.radiofrance.fr/livemeta/pull/7
-  // France info: https://api.radiofrance.fr/livemeta/pull/2
-  // (see some more info: https://www.radiofrance.fr/transistor/live/2)
-  // This example assumes a simple JSON endpoint
-  // function fetchCurrentlyPlaying() {
-  //     // Replace with actual endpoint URL
-  //     fetch('https://example.com/currently-playing')
-  //         .then(response => response.json())
-  //         .then(data => currentlyPlaying.innerText = data.currentSong);
-  // }
-
-  // Optional: Fetch currently playing song information at intervals
-  // let fetchInterval = setInterval(fetchCurrentlyPlaying, 3000);
 });
