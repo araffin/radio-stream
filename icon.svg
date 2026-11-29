@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Background: card dark (#262626) -->
+  <rect width="512" height="512" fill="#262626"/>
+  <!-- Antenna -->
+  <line x1="330" y1="186" x2="420" y2="92" stroke="#d9d7cc" stroke-width="26" stroke-linecap="round"/>
+  <!-- Broadcast signal arcs -->
+  <path d="M 427.6 48.7 A 44 44 0 0 1 463.3 84.4" fill="none" stroke="#fccc04" stroke-width="20" stroke-linecap="round"/>
+  <path d="M 433.2 17.1 A 76 76 0 0 1 494.9 78.8" fill="none" stroke="#fccc04" stroke-width="20" stroke-linecap="round"/>
+  <!-- Radio body -->
+  <rect x="88" y="184" width="304" height="248" rx="44" fill="#d9d7cc"/>
+  <!-- Speaker grille -->
+  <g fill="#262626">
+    <circle cx="132" cy="236" r="14"/>
+    <circle cx="176" cy="236" r="14"/>
+    <circle cx="220" cy="236" r="14"/>
+    <circle cx="132" cy="284" r="14"/>
+    <circle cx="176" cy="284" r="14"/>
+    <circle cx="220" cy="284" r="14"/>
+    <circle cx="132" cy="332" r="14"/>
+    <circle cx="176" cy="332" r="14"/>
+    <circle cx="220" cy="332" r="14"/>
+  </g>
+  <!-- Play button -->
+  <circle cx="324" cy="308" r="56" fill="#fccc04"/>
+  <path d="M 308 282 L 308 334 L 352 308 Z" fill="#262626"/>
+</svg>
