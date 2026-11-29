@@ -174,6 +174,37 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // The OS/browser can stop or resume playback behind our back (e.g.
+  // another app takes over the audio focus on a phone). Keep the UI in
+  // sync with what the media element is actually doing.
+  function syncFromElement() {
+    if (audio.paused && (isPlaying || playPending)) {
+      // Stopped externally: back to the "ready to play" state. We do not
+      // show the reconnect notice: the stream is not broken and nothing
+      // is being retried.
+      isPlaying = false;
+      playPending = false;
+      setButtonIcon("play");
+      setNowPlaying(null, null);
+    } else if (!audio.paused && !isPlaying && !playPending) {
+      // Resumed externally (rare): catch the UI up.
+      isPlaying = true;
+      playbackStarted = true;
+      setButtonIcon("pause");
+      fetchNowPlaying();
+    }
+  }
+
+  audio.addEventListener("pause", syncFromElement);
+  audio.addEventListener("play", syncFromElement);
+  // While the page is suspended (app switch on a phone) events may not
+  // be delivered at all, so resync when it becomes visible again.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      syncFromElement();
+    }
+  });
+
   // Volume control event listener
   volumeControl.addEventListener("input", () => {
     const volume = parseFloat(volumeControl.value);
