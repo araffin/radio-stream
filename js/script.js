@@ -210,10 +210,21 @@ document.addEventListener("DOMContentLoaded", () => {
       nowPlaying.classList.add("hidden");
       return;
     }
+    const changed = currentlyPlaying.textContent !== title;
     currentlyPlaying.textContent = title;
     currentArtist.textContent = artist || "";
     currentArtist.classList.toggle("hidden", !artist);
     nowPlaying.classList.remove("hidden");
+    // Short fade-in when the program changes
+    if (changed) {
+      nowPlaying.animate(
+        [
+          { opacity: 0, transform: "translateY(3px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 200, easing: "ease-out" },
+      );
+    }
   }
 
   function getSelectedStation() {

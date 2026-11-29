@@ -31,6 +31,10 @@ body {
     flex-direction: column;
     min-height: 100vh;
     min-height: 100dvh;
+    /* Keep the player clear of the notch / home indicator in
+       standalone (Add to Home Screen) mode; 0 in a normal browser */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+        env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 :root {
