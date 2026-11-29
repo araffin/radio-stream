@@ -61,6 +61,37 @@ body {
     background-color: #3e8e41;
 }
 
+/* The selected station's brand color as the player accent, driven by
+   the data-station attribute set by js/script.js. */
+.radio-player {
+    --accent: var(--grey);
+    --accent-contrast: #fff;
+}
+.radio-player[data-station="france-info"] {
+    --accent: #fccc04;
+    --accent-contrast: var(--other-dark);
+}
+.radio-player[data-station="rfi"] {
+    --accent: #d14016;
+    --accent-contrast: #fff;
+}
+.radio-player[data-station="fip"] {
+    --accent: #cf0470;
+    --accent-contrast: #fff;
+}
+
+/* The play button takes the station color and stays colored on hover
+   (slightly darker) instead of the generic green. */
+.play-pause-button {
+    background-color: var(--accent);
+    color: var(--accent-contrast);
+    transition: background-color 0.2s, color 0.2s, filter 0.1s;
+}
+.play-pause-button:hover {
+    background-color: var(--accent);
+    filter: brightness(0.88);
+}
+
 .volume-and-title {
     display: flex;
     flex-direction: column;
@@ -73,6 +104,9 @@ body {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    border-left: 3px solid var(--accent);
+    padding-left: 10px;
+    transition: border-color 0.2s;
 }
 
 /* One line each, with ellipsis, so long titles/artists don't

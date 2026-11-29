@@ -1,4 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const radioPlayer = document.querySelector(".radio-player");
   const audio = document.getElementById("radio-stream");
   const playPauseButton = document.querySelector('[name="play-pause"]');
   const playPauseButtonIcon = playPauseButton.querySelector("i.fas");
@@ -111,6 +112,9 @@ document.addEventListener("DOMContentLoaded", () => {
       'input[type="radio"]:checked',
     );
     if (selectedRadioButton) {
+      // Let the CSS apply the selected station's brand color as the
+      // player accent (play button, "now playing" bar).
+      radioPlayer.dataset.station = selectedRadioButton.value;
       audio.src = radioStreams[selectedRadioButton.value];
       // The previous station's metadata no longer applies: clear it and
       // refetch right away (fetchNowPlaying() hides the block for stations
