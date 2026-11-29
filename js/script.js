@@ -21,6 +21,11 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   let isPlaying = false;
+  // True while a play() request is in flight (stream still buffering).
+  let playPending = false;
+  // Incremented on every play attempt so the outcome of a superseded
+  // request (station switch, pause, reconnect reset) is ignored.
+  let playRequestId = 0;
   let currentVolume = 0.5;
   // True once the browser has actually started playback at least once.
   // Distinguishes "the user wants to listen" from an initial load failure.
@@ -28,18 +33,46 @@ document.addEventListener("DOMContentLoaded", () => {
   // Id of the active reconnect interval, or null if none is running.
   let reconnectInterval = null;
 
-  // Start playback and only flip the UI state once the browser has
-  // actually started playing. play() can be rejected (e.g. blocked
-  // autoplay on the first visit, or while offline); in that case we
-  // stay in the "play" state instead of showing a stale "pause" icon.
+  const ICON_PLAY = "fa-play";
+  const ICON_PAUSE = "fa-pause";
+  const ICON_SPINNER = "fa-spinner";
+  const ICON_SPIN = "fa-spin";
+
+  // Set the play/pause button icon to "play", "pause" or "loading".
+  function setButtonIcon(state) {
+    playPauseButtonIcon.classList.remove(
+      ICON_PLAY,
+      ICON_PAUSE,
+      ICON_SPINNER,
+      ICON_SPIN,
+    );
+    if (state === "loading") {
+      playPauseButtonIcon.classList.add(ICON_SPINNER, ICON_SPIN);
+    } else if (state === "pause") {
+      playPauseButtonIcon.classList.add(ICON_PAUSE);
+    } else {
+      playPauseButtonIcon.classList.add(ICON_PLAY);
+    }
+  }
+
+  // Start playback, showing a spinner until the stream is actually
+  // playing. play() can be rejected (e.g. blocked autoplay on the first
+  // visit, or while offline); in that case we go back to the "play" icon
+  // instead of showing a stale "pause" icon.
   const startPlayback = () => {
+    // A superseded request (station switch, pause, reconnect reset)
+    // settles later; ignore its outcome.
+    const requestId = ++playRequestId;
+    playPending = true;
+    setButtonIcon("loading");
     audio
       .play()
       .then(() => {
+        if (requestId !== playRequestId) return;
+        playPending = false;
         playbackStarted = true;
-        playPauseButtonIcon.classList.remove("fa-play");
-        playPauseButtonIcon.classList.add("fa-pause");
         isPlaying = true;
+        setButtonIcon("pause");
         // Change page title to show the current station
         const selectedRadioButton = document.querySelector(
           'input[type="radio"]:checked',
@@ -47,8 +80,12 @@ document.addEventListener("DOMContentLoaded", () => {
         document.title = `${selectedRadioButton.labels[0].innerText} - Radio Player`;
       })
       .catch(() => {
-        // Play was rejected (blocked autoplay, offline, broken resource):
-        // keep the "play" icon and let the user (or the reconnect loop) retry.
+        // Play was rejected (blocked autoplay, offline, broken resource,
+        // or the user paused while buffering): back to the "play" icon.
+        if (requestId !== playRequestId) return;
+        playPending = false;
+        isPlaying = false;
+        setButtonIcon("play");
       });
   };
 
@@ -59,13 +96,14 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     if (selectedRadioButton) {
       audio.src = radioStreams[selectedRadioButton.value];
-      if (!isPlaying) {
+      if (!isPlaying && !playPending) {
         playPauseButton.click();
       } else {
-        audio.play().catch(() => {
-          // The new stream failed to load; the "error" handler below
-          // shows the reconnect state if the user has started playback.
-        });
+        // Switching stations while playing (or while a previous stream is
+        // still buffering) restarts playback on the new stream; the
+        // spinner shows until it is live. If it fails to load, the
+        // "error" handler below takes over.
+        startPlayback();
       }
     }
   }
@@ -80,11 +118,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Play/Pause button event listener
   playPauseButton.addEventListener("click", () => {
-    if (isPlaying) {
+    if (isPlaying || playPending) {
+      // audio.pause() also cancels an in-flight buffering request; its
+      // rejected promise is ignored via playRequestId.
       audio.pause();
-      playPauseButtonIcon.classList.remove("fa-pause");
-      playPauseButtonIcon.classList.add("fa-play");
       isPlaying = false;
+      setButtonIcon("play");
     } else {
       if (audio.error) {
         // The resource is in a broken state (e.g. the stream failed while
@@ -92,6 +131,20 @@ document.addEventListener("DOMContentLoaded", () => {
         audio.load();
       }
       startPlayback();
+    }
+  });
+
+  // While the stream buffers mid-playback (station switch, network
+  // stall), show the spinner; the pause icon comes back when the media
+  // actually plays again.
+  audio.addEventListener("waiting", () => {
+    if (isPlaying) {
+      setButtonIcon("loading");
+    }
+  });
+  audio.addEventListener("playing", () => {
+    if (isPlaying) {
+      setButtonIcon("pause");
     }
   });
 
@@ -148,11 +201,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (audio.paused || audio.error) {
-        // Reset the element and try again. startPlayback() keeps the UI
-        // in the "play" state if this attempt is rejected as well.
+        // Reset the element and try again; the spinner shows while the
+        // attempt buffers, and startPlayback() falls back to the "play"
+        // icon if the attempt is rejected as well.
         audio.load();
-        playPauseButtonIcon.classList.remove("fa-pause");
-        playPauseButtonIcon.classList.add("fa-play");
         isPlaying = false;
         startPlayback();
       } else {
@@ -175,6 +227,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Fetch currently playing song information (if available)
+  // FIP: https://api.radiofrance.fr/livemeta/pull/7
+  // France info: https://api.radiofrance.fr/livemeta/pull/2
+  // (see some more info: https://www.radiofrance.fr/transistor/live/2)
   // This example assumes a simple JSON endpoint
   // function fetchCurrentlyPlaying() {
   //     // Replace with actual endpoint URL
