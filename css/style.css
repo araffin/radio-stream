@@ -41,6 +41,8 @@ body {
     --dark: #262626;
     --other-dark: #333;
     --active: #fff;
+    --radius-card: 16px;
+    --radius-control: 12px;
 }
 
 .radio-player {
@@ -49,15 +51,29 @@ body {
     margin: auto;
     padding: 20px;
     background-color: var(--dark);
-    border: 1px solid var(--grey);
-    border-radius: 5px;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    /* Subtle edge instead of the old grey frame; the shadow does the rest */
+    border: 1px solid #3a3a35;
+    border-radius: var(--radius-card);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    /* Single spacing rhythm for the card's top-level sections */
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* The audio element needs no layout space (and must not create a gap) */
+.visually-hidden {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
 }
 
 .player-controls {
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 14px;
 }
 
 .button {
@@ -68,6 +84,7 @@ body {
     font-size: 16px;
     cursor: pointer;
     width: 100%;
+    border-radius: var(--radius-control);
     transition: filter 0.1s;
 }
 
@@ -120,7 +137,6 @@ body {
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
-    margin-top: 20px;
 }
 
 .currently-playing {
@@ -197,16 +213,13 @@ body {
     transition: background-color 0.2s;
 }
 
-/* styles.css */
 .radio-selector {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 20px;
+    gap: 10px;
 }
 
 .radio-button-container {
-    margin-bottom: 20px;
     width: 100%;
     text-align: center;
 }
@@ -216,7 +229,7 @@ body {
     padding: 20px 40px;
     font-size: 24px;
     border: none;
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     background-color: var(--grey);
     color: #fff;
     cursor: pointer;
@@ -260,10 +273,20 @@ input[type="radio"]:checked + .radio-button {
     background-color: #ba0465 !important;
 }
 
+/* The reconnect/offline notice as a small centered pill */
 #msg {
-    margin-bottom: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background-color: var(--other-dark);
+    color: var(--light-grey);
+    font-size: 13px;
 }
 
+/* !important: utility class must win over element/ID display rules
+   (e.g. #msg's inline-flex), otherwise hidden elements reappear */
 .hidden {
-    display: none;
+    display: none !important;
 }
