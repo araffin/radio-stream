@@ -1,3 +1,9 @@
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
 /* Allo (SIL Open Font License — see webfonts/OFL-Allo.txt) */
 @font-face {
     font-family: "Allo";
@@ -19,6 +25,12 @@ body {
         Arial, sans-serif;
     background-color: #0d0d0d;
     color: #fff;
+    /* Vertically center the player; grows past the viewport if needed
+       (margin:auto on the card handles the overflow safely). */
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
 }
 
 :root {
@@ -32,7 +44,8 @@ body {
 }
 
 .radio-player {
-    width: 300px;
+    /* Fluid on small screens (16px gutter each side), capped on desktop */
+    width: min(100% - 32px, 360px);
     margin: auto;
     padding: 20px;
     background-color: var(--dark);
@@ -55,10 +68,24 @@ body {
     font-size: 16px;
     cursor: pointer;
     width: 100%;
+    transition: filter 0.1s;
 }
 
+/* Subtle feedback instead of the old green hover: lighten on hover
+   (desktop), darken on press (:active works for touch). */
 .button:hover {
-    background-color: #3e8e41;
+    filter: brightness(1.08);
+}
+.button:active {
+    filter: brightness(0.85);
+}
+
+/* The mute button is a compact icon button next to the slider,
+   not a full-width slab. */
+.mute-button {
+    width: auto;
+    padding: 12px 16px;
+    font-size: 18px;
 }
 
 /* The selected station's brand color as the player accent, driven by
@@ -80,16 +107,12 @@ body {
     --accent-contrast: #fff;
 }
 
-/* The play button takes the station color and stays colored on hover
-   (slightly darker) instead of the generic green. */
+/* The play button takes the station color; the generic hover/press
+   brightness feedback above applies without changing the color. */
 .play-pause-button {
     background-color: var(--accent);
     color: var(--accent-contrast);
     transition: background-color 0.2s, color 0.2s, filter 0.1s;
-}
-.play-pause-button:hover {
-    background-color: var(--accent);
-    filter: brightness(0.88);
 }
 
 .volume-and-title {
@@ -133,9 +156,45 @@ body {
     align-items: center;
 }
 
+/* Custom slider: thin track, large accent-colored thumb sized for
+   fingers (the default browser thumb is small and hard to hit). */
 #volume-control {
-    /* width: 100px; */
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    min-width: 0;
     margin: 0 10px;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+}
+#volume-control::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: #4a4a44;
+}
+#volume-control::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: -11px; /* centers the 26px thumb on the 4px track */
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background-color 0.2s;
+}
+#volume-control::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: #4a4a44;
+}
+#volume-control::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background-color 0.2s;
 }
 
 /* styles.css */
@@ -161,10 +220,13 @@ body {
     background-color: var(--grey);
     color: #fff;
     cursor: pointer;
+    transition: filter 0.1s;
 }
 
-.radio-button:hover {
-    background-color: #3e8e41;
+/* Press feedback for touch (the station-specific :hover rules below
+   already handle the desktop hover). */
+.radio-button:active {
+    filter: brightness(0.9);
 }
 
 input[type="radio"] {
