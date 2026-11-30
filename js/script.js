@@ -151,8 +151,38 @@ document.addEventListener("DOMContentLoaded", () => {
   // Initialize the audio source with the default selected radio button
   updateAudioSource();
 
-  // Play/Pause button event listener
+  // Authoritative stop: pause the element, cancel any in-flight play
+  // attempt, and cancel the reconnect loop if it is running. Used when
+  // the sleep timer runs out and when the button is tapped while
+  // reconnecting.
+  function stopPlayback() {
+    if (reconnectInterval) {
+      clearInterval(reconnectInterval);
+      reconnectInterval = null;
+      msg.classList.add("hidden");
+    }
+    // Ignore the outcome of a still-buffering play attempt (e.g. a
+    // reconnect retry) so it cannot resurrect the playing state.
+    playRequestId++;
+    playPending = false;
+    isPlaying = false;
+    if (!audio.paused) {
+      audio.pause();
+    }
+    setNowPlaying(null, null);
+    setButtonIcon("play");
+  }
+
+  // Play/Pause button event listener.
+  // While the reconnect loop is running, a tap acts as a stop,
+  // regardless of the current icon: the loop already retries every 2 s,
+  // so a "play" request from the button would add nothing — the tap
+  // dismisses the reconnect state.
   playPauseButton.addEventListener("click", () => {
+    if (reconnectInterval) {
+      stopPlayback();
+      return;
+    }
     if (isPlaying || playPending) {
       // audio.pause() also cancels an in-flight buffering request; its
       // rejected promise is ignored via playRequestId.
@@ -160,15 +190,6 @@ document.addEventListener("DOMContentLoaded", () => {
       isPlaying = false;
       setNowPlaying(null, null);
       setButtonIcon("play");
-      // If this tap happened while we were trying to reconnect, the user
-      // wants the radio to stay stopped: cancel the retry loop (and void
-      // the attempt it spawned) instead of letting it play again in ~2 s.
-      if (reconnectInterval) {
-        clearInterval(reconnectInterval);
-        reconnectInterval = null;
-        msg.classList.add("hidden");
-        playRequestId++;
-      }
     } else {
       if (audio.error) {
         // The resource is in a broken state (e.g. the stream failed while
@@ -306,34 +327,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sleepDeadline === null) return;
     if (Date.now() >= sleepDeadline) {
       clearSleepTimer();
-      stopBySleepTimer();
+      // Time's up: authoritative stop (cancels a reconnect, if any).
+      stopPlayback();
       return;
     }
     renderSleepRemaining();
-  }
-
-  // Stop the radio because the sleep timer ran out. This is an
-  // authoritative stop: an in-flight reconnect is cancelled too, so a
-  // broken stream is not retried after the deadline.
-  function stopBySleepTimer() {
-    if (reconnectInterval) {
-      clearInterval(reconnectInterval);
-      reconnectInterval = null;
-      msg.classList.add("hidden");
-    }
-    // Ignore the outcome of a still-buffering play attempt (e.g. a
-    // reconnect retry) so it cannot resurrect the playing state.
-    playRequestId++;
-    if (playPending) {
-      playPending = false;
-      setButtonIcon("play");
-    }
-    if (!audio.paused) {
-      audio.pause(); // the "pause" event lets syncFromElement reset the UI
-    }
-    // If the element is already paused (e.g. a stream error), no "pause"
-    // event will fire, so sync the UI ourselves.
-    syncFromElement();
   }
 
   sleepButton.addEventListener("click", () => {
