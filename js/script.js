@@ -160,6 +160,15 @@ document.addEventListener("DOMContentLoaded", () => {
       isPlaying = false;
       setNowPlaying(null, null);
       setButtonIcon("play");
+      // If this tap happened while we were trying to reconnect, the user
+      // wants the radio to stay stopped: cancel the retry loop (and void
+      // the attempt it spawned) instead of letting it play again in ~2 s.
+      if (reconnectInterval) {
+        clearInterval(reconnectInterval);
+        reconnectInterval = null;
+        msg.classList.add("hidden");
+        playRequestId++;
+      }
     } else {
       if (audio.error) {
         // The resource is in a broken state (e.g. the stream failed while
