@@ -10,6 +10,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const nowPlaying = document.getElementById("now-playing");
   const currentlyPlaying = document.getElementById("current-song");
   const currentArtist = document.getElementById("current-artist");
+  const sleepButton = document.getElementById("sleep-button");
+  const sleepRemaining = document.getElementById("sleep-remaining");
+  const sleepMenu = document.getElementById("sleep-menu");
+  const sleepControl = document.querySelector(".sleep-control");
+  const sleepOptions = Array.from(document.querySelectorAll(".sleep-option"));
 
   const radioButtons = document.querySelectorAll('input[type="radio"]');
 
@@ -47,6 +52,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // Incremented on every metadata fetch so a slow, superseded response
   // (e.g. the user switched station while it was in flight) is ignored.
   let nowPlayingFetchId = 0;
+  // Epoch ms at which the sleep timer stops the radio, or null if the
+  // timer is not running.
+  let sleepDeadline = null;
+  // Id of the sleep timer tick interval, or null if none is running.
+  let sleepTickId = null;
 
   const ICON_PLAY = "fa-play";
   const ICON_PAUSE = "fa-pause";
@@ -202,6 +212,10 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       syncFromElement();
+      // Timer ticks are throttled (or the page frozen) in the background:
+      // if the deadline passed while hidden, catch up now (this also
+      // refreshes a possibly stale countdown label).
+      tickSleepTimer();
     }
   });
 
@@ -234,6 +248,113 @@ document.addEventListener("DOMContentLoaded", () => {
       volumeButtonIcon.classList.add("fa-volume-down");
     }
   }
+
+  // Sleep timer: counts down in real time (pausing the radio does not
+  // freeze it) and stops the radio at zero, Spotify-style.
+  function formatSleepRemaining(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  }
+
+  function renderSleepRemaining() {
+    sleepRemaining.textContent = formatSleepRemaining(
+      sleepDeadline - Date.now(),
+    );
+  }
+
+  function setSleepMenuOpen(open) {
+    sleepMenu.classList.toggle("hidden", !open);
+    sleepButton.setAttribute("aria-expanded", String(open));
+  }
+
+  function startSleepTimer(seconds) {
+    clearSleepTimer();
+    sleepDeadline = Date.now() + seconds * 1000;
+    sleepButton.classList.add("active");
+    sleepRemaining.classList.remove("hidden");
+    renderSleepRemaining();
+    // One tick per second. The deadline is absolute, so throttled ticks
+    // in the background cannot accumulate drift — the first tick after
+    // the deadline stops the radio.
+    sleepTickId = setInterval(tickSleepTimer, 1000);
+  }
+
+  function clearSleepTimer() {
+    if (sleepTickId !== null) {
+      clearInterval(sleepTickId);
+      sleepTickId = null;
+    }
+    sleepDeadline = null;
+    sleepButton.classList.remove("active");
+    sleepRemaining.classList.add("hidden");
+  }
+
+  function tickSleepTimer() {
+    if (sleepDeadline === null) return;
+    if (Date.now() >= sleepDeadline) {
+      clearSleepTimer();
+      stopBySleepTimer();
+      return;
+    }
+    renderSleepRemaining();
+  }
+
+  // Stop the radio because the sleep timer ran out. This is an
+  // authoritative stop: an in-flight reconnect is cancelled too, so a
+  // broken stream is not retried after the deadline.
+  function stopBySleepTimer() {
+    if (reconnectInterval) {
+      clearInterval(reconnectInterval);
+      reconnectInterval = null;
+      msg.classList.add("hidden");
+    }
+    // Ignore the outcome of a still-buffering play attempt (e.g. a
+    // reconnect retry) so it cannot resurrect the playing state.
+    playRequestId++;
+    if (playPending) {
+      playPending = false;
+      setButtonIcon("play");
+    }
+    if (!audio.paused) {
+      audio.pause(); // the "pause" event lets syncFromElement reset the UI
+    }
+    // If the element is already paused (e.g. a stream error), no "pause"
+    // event will fire, so sync the UI ourselves.
+    syncFromElement();
+  }
+
+  sleepButton.addEventListener("click", () => {
+    setSleepMenuOpen(sleepMenu.classList.contains("hidden"));
+  });
+  sleepOptions.forEach((option) => {
+    option.addEventListener("click", () => {
+      // Keep the chosen duration highlighted when the menu reopens.
+      sleepOptions.forEach((o) => o.classList.toggle("selected", o === option));
+      setSleepMenuOpen(false);
+      const seconds = parseInt(option.dataset.seconds, 10);
+      if (seconds === 0) {
+        clearSleepTimer();
+      } else {
+        startSleepTimer(seconds);
+      }
+    });
+  });
+  // Close the menu on a tap/click outside of it, or with Escape.
+  document.addEventListener("click", (event) => {
+    if (!sleepMenu.classList.contains("hidden") &&
+        !sleepControl.contains(event.target)) {
+      setSleepMenuOpen(false);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      setSleepMenuOpen(false);
+    }
+  });
 
   // Show or hide the "now playing" block (title + optional artist line).
   function setNowPlaying(title, artist) {

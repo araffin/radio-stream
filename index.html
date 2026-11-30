@@ -54,6 +54,20 @@
                     <button name="mute" class="button mute-button" aria-label="Mute/unmute">
                         <i class="fas fa-volume-down" aria-hidden="true"></i>
                     </button>
+                    <div class="sleep-control">
+                        <button id="sleep-button" class="button sleep-button"
+                            aria-label="Sleep timer" aria-haspopup="true" aria-expanded="false">
+                            <i class="fas fa-moon" aria-hidden="true"></i>
+                            <span id="sleep-remaining" class="hidden"></span>
+                        </button>
+                        <div id="sleep-menu" class="sleep-menu hidden" role="menu"
+                            aria-label="Stop the radio after">
+                            <button class="sleep-option" data-seconds="0">Off</button>
+                            <button class="sleep-option" data-seconds="900">15 min</button>
+                            <button class="sleep-option" data-seconds="1800">30 min</button>
+                            <button class="sleep-option" data-seconds="3600">1 hour</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

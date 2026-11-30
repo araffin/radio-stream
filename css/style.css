@@ -109,6 +109,72 @@ body {
     font-size: 18px;
 }
 
+/* The sleep button mirrors the mute button. While a timer runs it also
+   shows the remaining time and takes the station accent (like the play
+   button) so the active state is visible at a glance. */
+.sleep-control {
+    position: relative;
+    display: inline-flex;
+}
+.sleep-button {
+    width: auto;
+    padding: 12px 14px;
+    font-size: 18px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+}
+.sleep-button #sleep-remaining {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.sleep-button.active {
+    background-color: var(--accent);
+    color: var(--accent-contrast);
+    transition: background-color 0.2s, color 0.2s, filter 0.1s;
+}
+
+/* The duration choices, opened above the button (the volume row is the
+   last row of the card, so there is no room below). */
+.sleep-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+    padding: 6px;
+    background-color: var(--other-dark);
+    border: 1px solid #4a4a44;
+    border-radius: var(--radius-control);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    z-index: 10;
+}
+.sleep-option {
+    border: none;
+    background: none;
+    color: var(--white);
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: filter 0.1s;
+}
+.sleep-option:hover {
+    background-color: #3e3e38;
+}
+.sleep-option:active {
+    filter: brightness(0.85);
+}
+.sleep-option.selected {
+    color: var(--accent);
+    font-weight: bold;
+}
+
 /* The selected station's brand color as the player accent, driven by
    the data-station attribute set by js/script.js. */
 .radio-player {
