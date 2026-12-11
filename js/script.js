@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "france-info": "https://api.radiofrance.fr/livemeta/pull/2",
     fip: "https://api.radiofrance.fr/livemeta/pull/7",
   };
+  const rfiScheduleUrl = "data/rfi-schedule.json";
 
   let isPlaying = false;
   // True while a play() request is in flight (stream still buffering).
@@ -52,6 +53,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Incremented on every metadata fetch so a slow, superseded response
   // (e.g. the user switched station while it was in flight) is ignored.
   let nowPlayingFetchId = 0;
+  // Loaded on demand, only if RFI is playing; cache the response for later
+  // metadata refreshes.
+  let rfiSchedulePromise = null;
   // Epoch ms at which the sleep timer stops the radio, or null if the
   // timer is not running.
   let sleepDeadline = null;
@@ -391,16 +395,98 @@ document.addEventListener("DOMContentLoaded", () => {
     return radio ? radio.value : null;
   }
 
-  // Fetch the on-air program from the livemeta API and display it.
-  // Does nothing (no network traffic) while paused or on a station
-  // without a source. A transient network error keeps the last value.
+  async function loadRfiSchedule() {
+    if (!rfiSchedulePromise) {
+      rfiSchedulePromise = fetch(rfiScheduleUrl)
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        })
+        .catch((error) => {
+          // Allow a later metadata poll to retry if the local JSON failed
+          // to load (e.g. a transient network error).
+          rfiSchedulePromise = null;
+          throw error;
+        });
+    }
+    return rfiSchedulePromise;
+  }
+
+  function parseScheduleMinute(time) {
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+  }
+
+  function getRfiScheduledProgram(schedule) {
+    // RadioScope's grid is in Paris time and says to shift it by +1 hour
+    // during summer time. Using a fixed UTC+1 clock is equivalent: it
+    // follows the printed winter-time grid year-round and handles DST
+    // without depending on the listener's own timezone.
+    const scheduleTime = new Date(Date.now() + 60 * 60 * 1000);
+    const dayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    const calendarDay = scheduleTime.getUTCDay();
+    const minute = scheduleTime.getUTCHours() * 60 + scheduleTime.getUTCMinutes();
+
+    // The source organizes overnight schedules as part of the preceding
+    // radio day (e.g. Saturday's 00:00–05:00 block follows Friday night).
+    const scheduleDay = minute < 5 * 60 ? (calendarDay + 6) % 7 : calendarDay;
+    const dayKey = dayKeys[scheduleDay];
+    const entries =
+      dayKey === "sat" || dayKey === "sun"
+        ? schedule[dayKey]
+        : schedule.weekdays;
+    const override = (schedule.dayOverrides?.[dayKey] || []).find(
+      (entry) =>
+        parseScheduleMinute(entry.start) <= minute &&
+        minute < parseScheduleMinute(entry.end),
+    );
+    const current =
+      override ||
+      entries?.find(
+        (entry) =>
+          parseScheduleMinute(entry.start) <= minute &&
+          minute < parseScheduleMinute(entry.end),
+      );
+    return current?.title || null;
+  }
+
+  // Fetch live metadata where an API exists, or resolve RFI's current
+  // program from the locally loaded schedule. Does no work while paused.
+  // A transient API error keeps the last known value.
   async function fetchNowPlaying() {
-    const url = nowPlayingSources[getSelectedStation()];
-    if (!url || !isPlaying) {
+    const station = getSelectedStation();
+    if (!isPlaying) {
+      // Invalidate any request that is still in flight after a pause.
+      nowPlayingFetchId++;
       setNowPlaying(null, null);
       return;
     }
     const fetchId = ++nowPlayingFetchId;
+
+    if (station === "rfi") {
+      try {
+        const schedule = await loadRfiSchedule();
+        if (
+          fetchId !== nowPlayingFetchId ||
+          !isPlaying ||
+          getSelectedStation() !== station
+        ) {
+          return;
+        }
+        setNowPlaying(getRfiScheduledProgram(schedule), null);
+      } catch {
+        // The schedule is a local asset; if unavailable, do not leave
+        // metadata from a previously selected station on screen.
+        if (fetchId === nowPlayingFetchId) setNowPlaying(null, null);
+      }
+      return;
+    }
+
+    const url = nowPlayingSources[station];
+    if (!url) {
+      setNowPlaying(null, null);
+      return;
+    }
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -415,7 +501,13 @@ document.addEventListener("DOMContentLoaded", () => {
         all
           .filter((step) => step.start <= now)
           .sort((a, b) => b.start - a.start)[0];
-      if (fetchId !== nowPlayingFetchId) return; // superseded by a newer fetch
+      if (
+        fetchId !== nowPlayingFetchId ||
+        !isPlaying ||
+        getSelectedStation() !== station
+      ) {
+        return; // superseded by a newer fetch, pause, or station switch
+      }
       if (!current || !current.title) {
         setNowPlaying(null, null);
       } else {
