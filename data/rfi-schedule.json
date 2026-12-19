@@ -48,7 +48,7 @@
       { "start": "22:00", "end": "23:00", "title": "Radio Foot Internationale - Le café des sports (rediff.)" }
     ]
   },
-  "saturday": [
+  "sat": [
     { "start": "05:00", "end": "05:12", "title": "Information internationale" },
     { "start": "05:12", "end": "05:25", "title": "L'accent des autres" },
     { "start": "05:25", "end": "05:30", "title": "Vivre ailleurs" },
@@ -84,7 +84,7 @@
     { "start": "04:00", "end": "04:30", "title": "Carrefour du Maghreb (rediff.)" },
     { "start": "04:30", "end": "05:00", "title": "Afrique Matin" }
   ],
-  "sunday": [
+  "sun": [
     { "start": "05:00", "end": "06:00", "title": "Informations internationales" },
     { "start": "06:00", "end": "09:00", "title": "RFI Matin" },
     { "start": "09:00", "end": "10:00", "title": "Afrique, mémoires d'un continent" },
